@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from database import engine, Base
-from routers import users, auth, flashcards, review
+from routers import users, auth, flashcards, review, notifications
 
 Base.metadata.create_all(bind=engine)
 
@@ -25,6 +25,7 @@ app.include_router(auth.router, prefix="/api/v2/auth", tags=["Authentication"])
 app.include_router(review.router, prefix="/api/v2/reviews", tags=["Reviews"])
 app.include_router(flashcards.router, prefix="/api/v2/cards", tags=["Cards"])
 app.include_router(users.router, prefix="/api/v2/users", tags=["Users"])
+app.include_router(notifications.router, prefix="/api/v2/notifications", tags=["Notifications"])
 
 @app.get("/", tags=["Root"])
 def read_root():
