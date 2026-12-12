@@ -51,9 +51,13 @@ def create_card(card: CardBase, db: Session = Depends(get_db), current_user = De
     return db_card
 
 @router.get("/images/search", response_model=ImageSearchResponse, summary="get card images url from pexels")
-async def preview_image(word: str, current_user = Depends(get_current_user)):
-    image_url = await get_image_for_word(word)
-    return ImageSearchResponse(image_url= image_url)
+async def preview_image(
+    word: str,
+    page: int = Query(default=1, ge=1, description="Pexels result page number"),
+    current_user = Depends(get_current_user),
+):
+    image_url, resolved_page = await get_image_for_word(word, page=page)
+    return ImageSearchResponse(image_url=image_url, page=resolved_page)
 
 @router.patch("/{card_id}", response_model=CardResponse, summary="Update a flashcard")
 def update_card(card_id: int, card_update: CardUpdate, db: Session = Depends(get_db), current_user = Depends(get_current_user)):

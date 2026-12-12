@@ -35,4 +35,5 @@ class CardPaginatedResponse(BaseModel):
 
 class ImageSearchResponse(BaseModel):
     image_url: Optional[str] = None
+    page: int = 1
     
