@@ -1,0 +1,51 @@
+name: Daily Review Reminders
+
+on:
+  schedule:
+    # Her gün 17:00 UTC (20:00 TSİ / UTC+3)
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run modu (true ise e-posta göndermeden yalnızca hedef sayısını hesaplar)'
+        required: true
+        default: true
+        type: boolean
+
+jobs:
+  trigger-daily-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Daily Reminders Endpoint
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          CRON_API_KEY: ${{ secrets.CRON_API_KEY }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$CRON_API_KEY" ]; then
+            echo "Error: BACKEND_URL or CRON_API_KEY secret is missing."
+            exit 1
+          fi
+
+          BASE_URL="${BACKEND_URL%/}"
+          ENDPOINT="${BASE_URL}/api/v2/notifications/daily-reminders"
+
+          echo "Triggering: ${ENDPOINT} (dry_run=${DRY_RUN})"
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" \
+            --max-time 120 \
+            -X POST "${ENDPOINT}" \
+            -H "Content-Type: application/json" \
+            -H "X-API-Key: ${CRON_API_KEY}" \
+            -d "{\"dry_run\": ${DRY_RUN}}")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: ${HTTP_CODE}"
+          echo "Response Body: ${BODY}"
+
+          if [ "$HTTP_CODE" -ne 200 ]; then
+            echo "Daily reminders request failed with HTTP ${HTTP_CODE}."
+            exit 1
+          fi
