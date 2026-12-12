@@ -51,6 +51,13 @@ def register(user: UserCreate, db: Session = Depends(get_db)):
             status_code= status.HTTP_400_BAD_REQUEST,
             detail="user already exist"
             )
+    if user.email:
+        existing_email_user = crud_user.get_user_by_email(db, email=user.email)
+        if existing_email_user:
+            raise HTTPException(
+                status_code= status.HTTP_400_BAD_REQUEST,
+                detail="email already exist"
+            )
     try:
         return UserResponse.model_validate(crud_user.create_user(db, user=user)) 
     except Exception as e:

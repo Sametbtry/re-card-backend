@@ -1,6 +1,8 @@
 import re
+from typing import Optional
 from pydantic import BaseModel, field_validator, ConfigDict
 from datetime import datetime
+from .validators import validate_and_normalize_email
 
 def space_control(v: str) -> str:
     if ' ' in v:
@@ -16,6 +18,7 @@ def password_strength(v: str) -> str:
 class UserCreate(BaseModel):
     username: str
     password: str
+    email: Optional[str] = None
 
     @field_validator("username", "password")
     @classmethod
@@ -27,12 +30,18 @@ class UserCreate(BaseModel):
     def password_strength_valid(cls, v: str) -> str:
         return password_strength(v)
 
+    @field_validator("email")
+    @classmethod
+    def email_valid(cls, v: Optional[str]) -> Optional[str]:
+        return validate_and_normalize_email(v)
+
 # register response
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True) 
 
     id: int
     username: str
+    email: Optional[str] = None
     created_at: datetime
 
 # login response

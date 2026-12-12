@@ -7,6 +7,7 @@ from resend.exceptions import ResendError
 from fastapi.concurrency import run_in_threadpool
 
 from config import settings
+from schemas.validators import is_valid_email
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +103,14 @@ async def send_daily_reminders_batch(recipients: list[dict[str, Any]]) -> int:
 
     payloads: List[resend.Emails.SendParams] = []
     for user in recipients:
+        email = (user.get("email") or "").strip().lower()
+        if not is_valid_email(email):
+            logger.warning(
+                "Skipping daily reminder for user_id=%s due to invalid email format.",
+                user.get("user_id"),
+            )
+            continue
+
         subject, html_body, text_body = build_daily_reminder_content(
             username=user["username"],
             due_count=user["due_count"],
@@ -111,13 +120,16 @@ async def send_daily_reminders_batch(recipients: list[dict[str, Any]]) -> int:
                 resend.Emails.SendParams,
                 {
                     "from": from_email,
-                    "to": [user["email"]],
+                    "to": [email],
                     "subject": subject,
                     "html": html_body,
                     "text": text_body,
                 },
             )
         )
+
+    if not payloads:
+        return 0
 
     total_sent = 0
     try:
