@@ -7,7 +7,7 @@ class Flashcard(Base):
     __tablename__ = "flashcards"
 
     id = Column(Integer, primary_key=True, index=True)
-    creator_id = Column(Integer, ForeignKey("users.id"))
+    creator_id = Column(Integer, ForeignKey("users.id"), index=True)
     word = Column(String, nullable=False, index=True)
     example_sentence = Column(Text, nullable=True)
     example_translation = Column(Text, nullable=True)

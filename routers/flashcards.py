@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from typing import Optional
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
@@ -25,8 +26,16 @@ def read_public_cards(skip: int = 0, limit: int = 100, db: Session = Depends(get
     )
 
 @router.get("", response_model=CardPaginatedResponse, summary="get user's flashcards")
-def read_user_cards(skip: int = 0, limit: int = 100, current_user = Depends(get_current_user), db : Session = Depends(get_db)):
-    cards, total = crud_flashcard.get_user_flashcards(db, user_id=current_user.id, skip=skip, limit=limit)
+def read_user_cards(
+    skip: int = 0,
+    limit: int = 100,
+    q: Optional[str] = Query(default=None, max_length=100, description="Search query for word or translation"),
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    cards, total = crud_flashcard.get_user_flashcards(
+        db, user_id=current_user.id, skip=skip, limit=limit, q=q
+    )
     total_pages = math.ceil(total / limit) if limit > 0 else 1
     return CardPaginatedResponse(
         items = cards,
