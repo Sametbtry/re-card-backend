@@ -1,85 +1,150 @@
-# Flashcard PWA - Backend API
+# Re-Card — Backend API
 
-Bu proje, bir Flashcard Progressive Web App (PWA) uygulamasının backend sistemidir. [FastAPI](https://fastapi.tiangolo.com/) kullanılarak geliştirilmiş olup, veritabanı olarak **PostgreSQL** ve ORM olarak **SQLAlchemy** kullanmaktadır.
+**Re-Card**, Aralıklı Tekrar (**SRS — Spaced Repetition System**) tabanlı, İngilizce kelime öğrenmeye yönelik geliştirilmiş tam yığın (full-stack) bir **Progressive Web App (PWA)** uygulamasıdır. Bu depo, uygulamanın **FastAPI** tabanlı backend servisini içerir.
 
-## 🚀 Özellikler
+- 🌐 **Uygulama:** [re-card.app](https://re-card.app)
+- 🔌 **API:** `https://api.re-card.app/api/v2`
 
-- **Hızlı ve Modern**: FastAPI sayesinde yüksek performanslı, asenkron ve kolay geliştirilebilir.
-- **Kullanıcı Doğrulama (Auth)**: JWT tabanlı güvenli kimlik doğrulama, şifre hashleme (Bcrypt).
-- **CRUD İşlemleri**: Flashcard (Bilgi Kartı) oluşturma, okuma, güncelleme ve silme.
-- **Öğrenme Sistemi (Review)**: Kartları tekrarlama ve gözden geçirme (Spaced Repetition vb.) için özel uç noktalar (endpoints).
-- **Otomatik API Dokümantasyonu**: FastAPI'nin sunduğu hazır Swagger UI ve ReDoc entegrasyonu.
+---
 
-## 🛠️ Teknolojiler
+## 🛠️ Teknoloji Yığını
 
-- **Python 3.x**
-- **FastAPI**
-- **SQLAlchemy**
-- **PostgreSQL**
-- **Pydantic**
-- **Docker & Docker Compose**
+| Alan | Teknoloji |
+| --- | --- |
+| Dil / Framework | **Python 3.11**, **FastAPI** |
+| ORM / Doğrulama | **SQLAlchemy ORM**, **Pydantic** |
+| Veritabanı | **PostgreSQL** (canlıda **Supabase** — Session Pooler) |
+| Kimlik Doğrulama | **JWT** (`python-jose`), **Bcrypt** (`passlib`) |
+| Dış API'ler | **Pexels API** (görsel arama), **Resend Batch API** (e-posta) — asenkron `httpx` |
+| Test | **pytest** + in-memory **SQLite** |
+| Dağıtım | **Docker**, **GitHub Actions**, **Docker Hub**, **Azure App Service**, **Cloudflare** |
+
+---
 
 ## 🏛️ Mimari ve Proje Yapısı
 
-Proje, sürdürülebilirliği ve test edilebilirliği artırmak adına katmanlı bir mimari yaklaşımıyla tasarlanmıştır. Her katman kendi sorumluluğuna sahiptir:
+Proje, sürdürülebilirlik ve test edilebilirlik için katmanlı bir mimariyle tasarlanmıştır:
 
-1. **Routers (Kontrolcüler / Endpoints)**: Gelen HTTP isteklerini karşılar, veriyi doğrular (Pydantic şemaları ile) ve iş katmanına iletir. 
-2. **Services (İş Mantığı)**: Aralıklı tekrar algoritması ve dış API (Pexels) entegrasyonu gibi temel iş kurallarının koşturulduğu çekirdek katmandır.
-3. **CRUD (Veri Erişim Katmanı)**: Veritabanı ile doğrudan iletişime geçen, `SQLAlchemy` sorgularını barındıran katmandır.
-4. **Models (Veritabanı Modelleri)**: Veritabanı tablolarının Python nesnesi olarak karşılıklarıdır (ORM nesneleri).
-5. **Schemas (Pydantic Modelleri)**: API üzerinden alınan ve gönderilen verinin tip denetimini ve serileştirilmesini/seri dışına çıkarılmasını (serialization/deserialization) sağlar.
-
-```bash
+```text
 backend/
-├── crud/           # Veritabanı işlemleri (Create, Read, Update, Delete)
-├── models/         # SQLAlchemy veritabanı modelleri
-├── routers/        # FastAPI endpoint (route) tanımlamaları (auth, flashcards, review)
-├── schemas/        # Pydantic modelleri (Veri doğrulama ve serileştirme)
-├── services/       # İş mantığı ve yardımcı servisler
-├── config.py       # Uygulama ayarları (Çevre değişkenleri yönetimi)
-├── database.py     # Veritabanı bağlantısı ayarları ve Session yönetimi
-└── main.py         # FastAPI ana uygulama dosyası
+├── .github/workflows/
+│   ├── deploy.yml            # CI/CD: Docker build → Docker Hub → Azure App Service
+│   └── daily-reminders.yml   # Günlük hatırlatıcı e-postalarını tetikleyen zamanlanmış iş
+├── routers/      # HTTP endpoint'leri (auth, flashcards, review, users, notifications)
+├── services/     # İş mantığı (SM-2 algoritması, Pexels istemcisi, e-posta servisi)
+├── crud/         # SQLAlchemy veri erişim katmanı (user, flashcard, progress)
+├── models/       # ORM modelleri (User, Flashcard, Progress)
+├── schemas/      # Pydantic istek/yanıt şemaları ve ortak validator'lar
+├── tests/        # pytest birim ve entegrasyon testleri
+├── config.py     # Ortam değişkenleri yönetimi
+├── database.py   # Veritabanı bağlantısı ve session yönetimi
+├── main.py       # FastAPI uygulaması, CORS ve router kayıtları
+└── Dockerfile
 ```
 
-### Services Katmanı Detayları
-Uygulamanın temel öğrenme ve zenginleştirme mantığı **Services** katmanında soyutlanmıştır:
-- **Aralıklı Tekrar Algoritması**: Kullanıcının bir karta verdiği cevaba göre, o kartın tekrar ne zaman gözden geçirileceğini hesaplayan algoritmadır. Öğrenilmesi zor olan kartların daha sık, kolay öğrenilenlerin ise daha seyrek gösterilmesini sağlayarak öğrenme verimini maksimize eder.
-- **Pexels API Entegrasyonu**: Kartların görsel hafıza ile daha iyi hatırlanması için Pexels üzerinden dinamik olarak yüksek kaliteli stok görseller çekilir. Bu servis entegrasyonu, kullanıcıların kart oluştururken diledikleri anahtar kelimeye göre otomatik görsel bulmalarına olanak tanır.
-### Veritabanı Yönetimi
-Projeyle ilişkili veritabanı tabloları, `database.py` üzerinde oluşturulan yapılandırma ile PostgreSQL'e bağlanır. `Base.metadata.create_all` mantığı kullanılarak tabloların şemaları ayağa kalkarken senkronize edilir.
+| Katman | Sorumluluk |
+| --- | --- |
+| **Routers** | İstekleri karşılar, Pydantic ile doğrular, servis/CRUD katmanına iletir. |
+| **Services** | SM-2 tekrar algoritması, Pexels görsel arama ve Resend e-posta gönderimi. |
+| **CRUD** | Veritabanı sorguları; `pg_trgm` / `unaccent` destekli akıllı arama. |
+| **Models** | Veritabanı tablolarının ORM karşılıkları. |
+| **Schemas** | Veri tip denetimi ve serileştirme. |
 
-### Güvenlik ve Yetkilendirme
-API güvenliği, OAuth2 standartlarına uygun olarak tasarlanmış JWT (JSON Web Token) tabanlı bir sistemle sağlanmaktadır. Kullanıcı şifreleri veritabanına kaydedilirken `bcrypt` algoritması ile tek yönlü olarak hashlenmektedir.
+---
 
-## 📚 Temel API Endpointleri (v2)
+## 🚀 Temel Özellikler
 
-REST standartlarına uygun olarak güncellenmiş yeni endpointler:
+### 👤 Kullanıcı Yönetimi ve Profil
+- Kayıt sırasında **opsiyonel e-posta** alma, JWT tabanlı giriş.
+- Profilde **çalışılan / öğrenilmiş / toplam kart** istatistikleri.
+- Günlük hatırlatıcı e-posta adresinin güncellenmesi.
 
-- **Auth** (`/api/v2/auth`)
-  - `/register` (POST): Yeni kullanıcı kaydı.
-  - `/login` (POST): Kullanıcı girişi ve token alınması.
-- **Users** (`/api/v2/users`)
-  - `/me/stats` (GET): Kullanıcının öğrenme istatistikleri.
-- **Cards** (`/api/v2/cards`)
-  - `/` (GET, POST): Kendi kartlarınızı listeleme ve yeni kart oluşturma.
-  - `/{card_id}` (PATCH, DELETE): Belirli bir kartı güncelleme ve silme.
-  - `/public` (GET): Herkese açık (public) paylaşılan kartları listeleme.
-  - `/images/search` (GET): Pexels üzerinden kelimeye uygun görsel arama.
-- **Reviews** (`/api/v2/reviews`)
-  - `/due-progress` (GET): Bugün çalışılması gereken kartların ilerleme (progress) verilerini getirir.
-  - `/library` (GET): Kullanıcının tüm kartlarına ait ilerleme verilerini getirir.
-  - `/due` (GET): Bugün çalışılması gereken (süresi gelmiş) kartları getirir.
-  - `/` (PUT): Öğrenme seansında karta verilen cevaba göre (0: Unuttum, 1: Zor, 2: Kolay vs.) aralıklı tekrar algoritmasını (Spaced Repetition) çalıştırır.
-  - `/progress/{card_id}` (GET): Belirli bir kartın sonraki tekrar tarihini ve çalışma istatistiklerini getirir.
+### 📚 Kütüphane, Pexels ve Akıllı Arama
+- Kart ekleme, düzenleme, silme ve **herkese açık kartları keşfetme** (sayfalı yanıtlar).
+- **Pexels API** entegrasyonu ile kelimeler için otomatik görsel arama ve sonraki görsellere geçiş.
+- PostgreSQL **`pg_trgm`** ve **`unaccent`** eklentileri sayesinde hem İngilizce kelimede hem Türkçe çeviride **yazım hatası ve aksan toleranslı arama**.
 
-*(API dökümantasyonunun tam detaylı ve interaktif hali uygulama çalışırken `/docs` veya `/redoc` adreslerinden incelenebilir.)*
+### 🧠 Akıllı Tekrar (SRS)
+- Özelleştirilmiş **SM-2 algoritması** ile kartların tekrar aralıkları hesaplanır.
+- **Günü geçmiş kartlara öncelik** verilir; kart bazlı ilerleme verisi sunulur.
 
-## ⚙️ Kurulum ve Çalıştırma 
+### 📧 Günlük E-posta Hatırlatıcıları
+- Tekrar zamanı gelmiş veya hiç çalışılmamış kartı olan kullanıcılara **Resend Batch API** üzerinden toplu hatırlatma e-postası gönderilir.
+- Endpoint `X-API-Key` / Bearer ile korunur ve `dry_run` modunu destekler.
+- Tetikleme her gün **19:15 UTC (22:15 TSİ)**'de `daily-reminders.yml` GitHub Actions iş akışı / `cron-job.org` ile yapılır.
 
-Uygulama aktif olarak deploy edilmiş durumdadır. Ancak projeyi yerelde test etmek isterseniz şu adımları izleyebilirsiniz:
+---
 
-1. Depoyu klonlayıp sanal ortam (venv) oluşturun.
-2. `pip install -r requirements.txt` ile bağımlılıkları yükleyin.
-3. `.env` dosyası oluşturarak `DATABASE_URL` (PostgreSQL) ve `SECRET_KEY` değişkenlerini ayarlayın.
-4. Uygulamayı `uvicorn main:app --reload` ile başlatın.
-5. (Opsiyonel) Proje Docker desteği de sunar: `docker-compose -f docker-compose.prod.yml up -d --build`.
+## 🔌 API Endpoint'leri
+
+Tüm endpoint'ler `/api/v2` öneki altındadır. Etkileşimli dokümantasyon için FastAPI'nin **Swagger UI** (`/docs`) ve **ReDoc** (`/redoc`) arayüzleri kullanılabilir.
+
+| Metot | Endpoint | Açıklama |
+| --- | --- | --- |
+| `POST` | `/auth/register` | Yeni kullanıcı kaydı |
+| `POST` | `/auth/login` | Giriş ve JWT token alma |
+| `GET` | `/users/me/stats` | Profil istatistikleri |
+| `PATCH` | `/users/me/email` | Hatırlatıcı e-posta adresini güncelleme |
+| `GET` | `/cards` | Kullanıcının kartları (arama + sayfalama) |
+| `GET` | `/cards/public` | Herkese açık kartlar |
+| `POST` | `/cards` | Kart oluşturma |
+| `PATCH` | `/cards/{card_id}` | Kart güncelleme |
+| `DELETE` | `/cards/{card_id}` | Kart silme |
+| `GET` | `/cards/images/search` | Pexels üzerinden görsel arama |
+| `GET` | `/reviews/due` | Bugün çalışılması gereken kartlar |
+| `GET` | `/reviews/due-progress` | Bugünkü kartların ilerleme verisi |
+| `GET` | `/reviews/library` | Tüm kartların ilerleme verisi |
+| `GET` | `/reviews/progress/{card_id}` | Tek bir kartın ilerleme verisi |
+| `PUT` | `/reviews` | Tekrar sonucunu gönderme (SM-2 güncellemesi) |
+| `POST` | `/notifications/daily-reminders` | Günlük hatırlatıcı e-postalarını gönderme (API Key korumalı) |
+
+---
+
+## ☁️ Altyapı ve Dağıtım
+
+Başlangıçta DigitalOcean Droplet ve Azure Sanal Makine üzerinde çalışan altyapı, maliyetleri sıfırlamak amacıyla yönetilen **PaaS / Serverless** mimariye taşınmıştır.
+
+```mermaid
+flowchart LR
+    Dev["git push (main)"] --> GA["GitHub Actions (deploy.yml)"]
+    GA --> DH["Docker Hub"]
+    DH --> AZ["Azure App Service (Free F1)"]
+    User["İstemci"] --> CF["Cloudflare (WAF + Worker)"]
+    CF -->|api.re-card.app| AZ
+    AZ --> DB[("Supabase PostgreSQL")]
+    AZ --> PX["Pexels API"]
+    AZ --> RS["Resend API"]
+```
+
+- **CI/CD:** `main` branch'ine gönderilen her commit'te **GitHub Actions** (`deploy.yml`) Docker imajını oluşturur, **Docker Hub**'a yükler ve **Azure App Service (Free F1)** üzerindeki uygulamayı otomatik günceller.
+- **Veritabanı:** Canlı ortamda **Supabase** PostgreSQL (Session Pooler) kullanılır.
+- **Cloudflare Katmanı:**
+  - Azure F1 planındaki özel domain kısıtlamasını aşmak için `api.re-card.app` trafiğini Azure'a yönlendiren bir **Cloudflare Worker** kullanılır.
+  - **Full (strict)** SSL ile uçtan uca şifreleme sağlanır.
+  - **WAF Rate Limiting** ile bot ve DDoS koruması yapılır.
+
+### Ortam Değişkenleri
+
+| Değişken | Açıklama |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL bağlantı adresi |
+| `SECRET_KEY` | JWT imzalama anahtarı |
+| `ALGORITHM` | JWT algoritması (ör. `HS256`) |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Token geçerlilik süresi |
+| `PEXELS_API_KEY` | Pexels API anahtarı |
+| `CRON_API_KEY` | Hatırlatıcı endpoint'ini koruyan anahtar |
+| `RESEND_API_KEY` | Resend API anahtarı |
+| `RESEND_FROM_EMAIL` | Gönderici e-posta adresi |
+
+---
+
+## 🧪 Test Altyapısı
+
+`tests/` klasörü altında, izole **in-memory SQLite** veritabanıyla çalışan **86 adet `pytest` birim ve entegrasyon testi** bulunur. Testler şunları doğrular:
+
+- Pydantic şemaları ve validator'lar
+- SM-2 algoritması
+- Pexels istemcisi
+- E-posta servisi
+- CRUD sorguları
+- Tüm API router'ları (auth, users, cards, reviews, notifications)
