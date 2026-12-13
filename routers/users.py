@@ -12,9 +12,10 @@ router = APIRouter()
 def get_my_profile(current_user = Depends(get_current_user)):
 
     # The "or []" was implemented to prevent model relationships from becoming none
-    total_cards_count = len(current_user.flashcards or []) 
-    studied_cards_count = len(current_user.progress or [])
-    learned_cards_count = sum(1 for p in current_user.progress or [] if p.status == "mastered")
+    progress_list = current_user.progress or []
+    total_cards_count = len(current_user.flashcards or [])
+    studied_cards_count = sum(1 for p in progress_list if p.status != "mastered")
+    learned_cards_count = sum(1 for p in progress_list if p.status == "mastered")
 
     return UserProfileStats(
         username = current_user.username,
