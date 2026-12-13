@@ -2,14 +2,14 @@ name: Daily Review Reminders
 
 on:
   schedule:
-    # Her gün 17:17 UTC (20:17 TSİ / UTC+3)
-    - cron: '17 17 * * *'
+    # Her gün 19:15 UTC (22:15 TSİ / UTC+3)
+    - cron: '15 19 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
         description: 'Dry run modu (true ise e-posta göndermeden yalnızca hedef sayısını hesaplar)'
         required: true
-        default: true
+        default: false
         type: boolean
 
 jobs:
